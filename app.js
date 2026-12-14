@@ -88,7 +88,7 @@ const state = {
     theme: 'dark',
     demoCleared: false,
     lastBackupAt: null,
-    ghRepo: 'ilyamaksimov86-ai/adma-finance-data',
+    ghRepo: '',
     ghPath: 'data.json',
     ghToken: '',
     ghLastSyncAt: null,
@@ -1355,7 +1355,7 @@ function renderSettingsTab() {
           }
         </div>
         <div class="stack" style="gap:8px;">
-          <input type="text" class="input" id="ghRepoInput" placeholder="owner/repo" value="${escapeHtml(state.settings.ghRepo || 'ilyamaksimov86-ai/adma-finance-data')}">
+          <input type="text" class="input" id="ghRepoInput" placeholder="owner/repo" value="${escapeHtml(state.settings.ghRepo || '')}">
           <input type="password" class="input" id="ghTokenInput" placeholder="${ghConnected ? 'Токен сохранён (вставьте новый, чтобы заменить)' : 'Вставьте GitHub Fine-grained token (github_pat_...)'}" value="" autocomplete="off">
         </div>
         <div class="btn-row">

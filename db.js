@@ -24,7 +24,7 @@ export const DEFAULT_SETTINGS = {
   theme: 'dark',
   demoCleared: false,
   lastBackupAt: null,
-  ghRepo: 'ilyamaksimov86-ai/adma-finance-data',
+  ghRepo: '',
   ghPath: 'data.json',
   ghToken: '',
   ghLastSyncAt: null,
