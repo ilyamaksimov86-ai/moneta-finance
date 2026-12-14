@@ -2333,7 +2333,17 @@ document.addEventListener('keydown', (e) => {
 // ============================================================
 // BOOTSTRAP
 // ============================================================
+function lockViewportZoom() {
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+    document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+  });
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+}
+
 async function bootstrap() {
+  lockViewportZoom();
   // Inject bottom nav icons
   document.querySelectorAll('[data-nav-icon]').forEach((el) => {
     const key = el.dataset.navIcon;

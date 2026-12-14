@@ -73,11 +73,15 @@ html, body {
   min-height: 100%;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
 }
 
-button, input, select {
+button, input, select, textarea {
   font: inherit;
   color: inherit;
+  touch-action: manipulation;
 }
 
 button {
@@ -808,7 +812,7 @@ button {
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 11px 14px;
-  font-size: 14.5px;
+  font-size: 16px;
   color: var(--text);
   outline: none;
   transition: border-color 0.15s;
@@ -849,15 +853,15 @@ button {
 
 .filter-select-chip {
   flex: 0 0 auto;
-  padding: 7px 12px;
+  padding: 5px 12px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
   background: var(--surface);
   color: var(--text-secondary);
   border: none;
   outline: none;
-  max-width: 170px;
+  max-width: 190px;
 }
 
 .filter-select-chip.active {
@@ -1237,11 +1241,11 @@ button {
 }
 
 .date-input-inline {
-  padding: 6px 10px;
+  padding: 5px 10px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface-2);
-  font-size: 13px;
+  font-size: 16px;
   margin-left: auto;
 }
 
