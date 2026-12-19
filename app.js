@@ -1036,10 +1036,11 @@ function renderOverview() {
   });
 }
 
-function jumpToFilteredTransactions(categoryId) {
+function jumpToFilteredTransactions(categoryId, { type = state.overviewMode, monthMode = 'selected', clearSearch = false } = {}) {
   state.filters.categoryId = categoryId;
-  state.filters.type = state.overviewMode;
-  state.filters.monthMode = 'selected';
+  state.filters.type = type;
+  state.filters.monthMode = monthMode;
+  if (clearSearch) state.filters.search = '';
   setTab('transactions');
 }
 
@@ -1268,13 +1269,15 @@ function renderCategoriesTab() {
                            </div>`
                         : ''
                     }
-                    <span class="cat-badge" style="background:${escapeHtml(cat.color)}20;color:${escapeHtml(cat.color)}">
-                      ${svgIcon(cat.icon, 18)}
-                    </span>
-                    <div style="min-width:0;">
-                      <div class="tx-cat">${escapeHtml(cat.name)}</div>
-                      <div class="cat-card-meta num">${cnt} опер.</div>
-                    </div>
+                    <button type="button" class="cat-card-open" data-open-cat="${escapeHtml(cat.id)}" aria-label="Открыть операции категории ${escapeHtml(cat.name)}">
+                      <span class="cat-badge" style="background:${escapeHtml(cat.color)}20;color:${escapeHtml(cat.color)}">
+                        ${svgIcon(cat.icon, 18)}
+                      </span>
+                      <div style="min-width:0;">
+                        <div class="tx-cat">${escapeHtml(cat.name)}</div>
+                        <div class="cat-card-meta num">${cnt} опер.</div>
+                      </div>
+                    </button>
                   </div>
                   <div style="display:flex;gap:2px;">
                     <button type="button" class="icon-btn" data-edit-cat="${escapeHtml(cat.id)}" aria-label="Редактировать">
@@ -1310,6 +1313,14 @@ function renderCategoriesTab() {
 
   mainEl.querySelectorAll('[data-add-cat]').forEach((btn) => {
     btn.addEventListener('click', () => openCategorySheet(null, btn.dataset.addCat));
+  });
+  mainEl.querySelectorAll('[data-open-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cat = state.categories.find((c) => c.id === btn.dataset.openCat);
+      if (cat) {
+        jumpToFilteredTransactions(cat.id, { type: cat.type, monthMode: 'all', clearSearch: true });
+      }
+    });
   });
   mainEl.querySelectorAll('[data-edit-cat]').forEach((btn) => {
     btn.addEventListener('click', () => {

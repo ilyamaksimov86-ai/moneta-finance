@@ -1037,8 +1037,30 @@ body.is-reordering-cats * {
 .cat-card-main {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex: 1;
   min-width: 0;
+}
+
+.cat-card-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border-radius: 12px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  transition: background 0.14s, opacity 0.14s;
+}
+
+.cat-card-open:hover {
+  background: var(--surface-2);
+}
+
+.cat-card-open:active {
+  opacity: 0.72;
 }
 
 .cat-card-meta {
