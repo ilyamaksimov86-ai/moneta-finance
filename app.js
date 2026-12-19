@@ -6,6 +6,7 @@ import {
   deleteTransaction,
   getAllCategories,
   saveCategory,
+  saveCategoriesOrder,
   deleteCategoryAndReassign,
   getSettings,
   setSetting,
@@ -248,14 +249,9 @@ function getCategoryUsageCounts() {
 }
 
 function getSortedCategoriesForType(type) {
-  const counts = getCategoryUsageCounts();
   return state.categories
     .filter((c) => c.type === type)
-    .sort((a, b) => {
-      const diff = (counts.get(b.id) || 0) - (counts.get(a.id) || 0);
-      if (diff !== 0) return diff;
-      return (a.order || 0) - (b.order || 0);
-    });
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name, 'ru'));
 }
 
 function getTopCommentsForCategory(categoryId, limit = 4) {
@@ -1051,7 +1047,11 @@ function jumpToFilteredTransactions(categoryId) {
 // TRANSACTIONS TAB
 // ============================================================
 function renderTransactionsTab() {
-  const catOptions = state.categories
+  const orderedCats = [
+    ...getSortedCategoriesForType('expense'),
+    ...getSortedCategoriesForType('income'),
+  ];
+  const catOptions = orderedCats
     .filter((c) => state.filters.type === 'all' || c.type === state.filters.type)
     .map((c) => `<option value="${escapeHtml(c.id)}" ${state.filters.categoryId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`)
     .join('');
@@ -1239,20 +1239,35 @@ function renderCategoriesTab() {
   }
 
   const renderGroup = (type, title) => {
-    const list = state.categories.filter((c) => c.type === type);
+    const list = getSortedCategoriesForType(type);
+    const canSort = list.length > 1;
     return `
       <section class="stack">
         <div class="section-header" style="margin-bottom:0;">
           <h2 class="section-title">${title}</h2>
           <button type="button" class="btn btn-secondary btn-sm" data-add-cat="${type}">+ Добавить</button>
         </div>
-        <div class="cat-manage-grid">
+        <div class="cat-manage-grid" data-cat-grid="${type}">
           ${list
             .map((cat) => {
               const cnt = counts.get(cat.id) || 0;
               return `
-                <div class="cat-card">
+                <div class="cat-card" data-cat-id="${escapeHtml(cat.id)}">
                   <div class="cat-card-main">
+                    ${
+                      canSort
+                        ? `<div class="cat-drag-handle" data-drag-handle role="button" tabindex="0" aria-label="Перетащить категорию ${escapeHtml(cat.name)}" title="Потяните, чтобы изменить порядок">
+                             <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+                               <circle cx="5.5" cy="3.5" r="1.25"/>
+                               <circle cx="10.5" cy="3.5" r="1.25"/>
+                               <circle cx="5.5" cy="8" r="1.25"/>
+                               <circle cx="10.5" cy="8" r="1.25"/>
+                               <circle cx="5.5" cy="12.5" r="1.25"/>
+                               <circle cx="10.5" cy="12.5" r="1.25"/>
+                             </svg>
+                           </div>`
+                        : ''
+                    }
                     <span class="cat-badge" style="background:${escapeHtml(cat.color)}20;color:${escapeHtml(cat.color)}">
                       ${svgIcon(cat.icon, 18)}
                     </span>
@@ -1287,6 +1302,7 @@ function renderCategoriesTab() {
       <div class="page-title-row">
         <h1 class="page-title">Категории</h1>
       </div>
+      <div class="cat-sort-hint">Потяните за ⋮⋮ слева от категории, чтобы поменять порядок</div>
       ${renderGroup('expense', 'Расходы')}
       ${renderGroup('income', 'Доходы')}
     </div>
@@ -1305,6 +1321,199 @@ function renderCategoriesTab() {
     btn.addEventListener('click', () => {
       const cat = state.categories.find((c) => c.id === btn.dataset.delCat);
       if (cat) openDeleteCategorySheet(cat);
+    });
+  });
+
+  initCategoryDragSort();
+}
+
+function initCategoryDragSort() {
+  const handles = mainEl.querySelectorAll('[data-drag-handle]');
+  handles.forEach((handle) => {
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const card = handle.closest('.cat-card');
+      const grid = card?.closest('[data-cat-grid]');
+      if (!card || !grid) return;
+
+      e.preventDefault();
+
+      const pointerId = e.pointerId;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let lastX = startX;
+      let lastY = startY;
+
+      const initialOrder = [...grid.querySelectorAll('.cat-card')].map((el) => el.dataset.catId);
+      const rect = card.getBoundingClientRect();
+
+      const ghost = card.cloneNode(true);
+      ghost.classList.add('cat-card-ghost');
+      ghost.style.width = `${rect.width}px`;
+      ghost.style.height = `${rect.height}px`;
+      ghost.style.left = `${rect.left}px`;
+      ghost.style.top = `${rect.top}px`;
+      ghost.style.transform = 'translate3d(0, 0, 0) scale(1.02)';
+      document.body.appendChild(ghost);
+
+      card.classList.add('is-dragging-source');
+      document.body.classList.add('is-reordering-cats');
+      if (navigator.vibrate) {
+        try { navigator.vibrate(10); } catch {}
+      }
+
+      try { handle.setPointerCapture(pointerId); } catch {}
+
+      let autoScrollRaf = null;
+      let active = true;
+
+      const animateSwap = (moveFn) => {
+        const siblings = [...grid.querySelectorAll('.cat-card')].filter((el) => el !== card);
+        const beforeRects = new Map(siblings.map((el) => [el, el.getBoundingClientRect()]));
+        moveFn();
+        siblings.forEach((el) => {
+          const prev = beforeRects.get(el);
+          const next = el.getBoundingClientRect();
+          const dx = prev.left - next.left;
+          const dy = prev.top - next.top;
+          if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+            el.dataset.flipping = '1';
+            clearTimeout(el._flipTimer);
+            el.style.transition = 'none';
+            el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+            el.getBoundingClientRect();
+            el.style.transition = 'transform 160ms cubic-bezier(0.2, 0, 0, 1)';
+            el.style.transform = '';
+            el._flipTimer = setTimeout(() => {
+              delete el.dataset.flipping;
+            }, 175);
+          }
+        });
+      };
+
+      const isSingleColumn = () => {
+        const cards = [...grid.querySelectorAll('.cat-card')];
+        if (cards.length < 2) return true;
+        const r0 = cards[0].getBoundingClientRect();
+        const r1 = cards[1].getBoundingClientRect();
+        return Math.abs(r0.left - r1.left) < 4;
+      };
+
+      const updateSwap = (clientX, clientY) => {
+        const cards = [...grid.querySelectorAll('.cat-card')];
+        const currentIndex = cards.indexOf(card);
+        if (currentIndex === -1) return;
+
+        if (isSingleColumn()) {
+          let target = null;
+          let targetIndex = -1;
+          for (let i = 0; i < cards.length; i += 1) {
+            const el = cards[i];
+            if (el === card || el.dataset.flipping === '1') continue;
+            const r = el.getBoundingClientRect();
+            if (clientY >= r.top && clientY <= r.bottom) {
+              target = el;
+              targetIndex = i;
+              break;
+            }
+          }
+          if (!target) {
+            const firstOther = cards.find((el) => el !== card && el.dataset.flipping !== '1');
+            const lastOther = [...cards].reverse().find((el) => el !== card && el.dataset.flipping !== '1');
+            if (firstOther && clientY < firstOther.getBoundingClientRect().top && currentIndex > 0) {
+              animateSwap(() => firstOther.before(card));
+            } else if (lastOther && clientY > lastOther.getBoundingClientRect().bottom && currentIndex < cards.length - 1) {
+              animateSwap(() => lastOther.after(card));
+            }
+            return;
+          }
+          const r = target.getBoundingClientRect();
+          if (currentIndex < targetIndex && clientY > r.top + r.height * 0.35) {
+            animateSwap(() => target.after(card));
+          } else if (currentIndex > targetIndex && clientY < r.top + r.height * 0.65) {
+            animateSwap(() => target.before(card));
+          }
+        } else {
+          for (let i = 0; i < cards.length; i += 1) {
+            const el = cards[i];
+            if (el === card || el.dataset.flipping === '1') continue;
+            const r = el.getBoundingClientRect();
+            if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+              if (currentIndex < i) animateSwap(() => el.after(card));
+              else animateSwap(() => el.before(card));
+              break;
+            }
+          }
+        }
+      };
+
+      const tickAutoScroll = () => {
+        if (!active) return;
+        const topZone = 85;
+        const bottomZone = window.innerHeight - 105;
+        let delta = 0;
+        if (lastY < topZone) {
+          delta = -Math.ceil(((topZone - lastY) / topZone) * 12);
+        } else if (lastY > bottomZone) {
+          delta = Math.ceil(((lastY - bottomZone) / 105) * 12);
+        }
+        if (delta !== 0) {
+          window.scrollBy(0, delta);
+          updateSwap(lastX, lastY);
+        }
+        autoScrollRaf = requestAnimationFrame(tickAutoScroll);
+      };
+      autoScrollRaf = requestAnimationFrame(tickAutoScroll);
+
+      const preventTouchScroll = (ev) => {
+        ev.preventDefault();
+      };
+
+      const onPointerMove = (ev) => {
+        if (ev.pointerId !== pointerId) return;
+        lastX = ev.clientX;
+        lastY = ev.clientY;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        ghost.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.02)`;
+        updateSwap(lastX, lastY);
+      };
+
+      const finish = async (ev) => {
+        if (ev && ev.pointerId !== pointerId) return;
+        if (!active) return;
+        active = false;
+        if (autoScrollRaf) cancelAnimationFrame(autoScrollRaf);
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', finish);
+        window.removeEventListener('pointercancel', finish);
+        window.removeEventListener('touchmove', preventTouchScroll);
+
+        ghost.remove();
+        card.classList.remove('is-dragging-source');
+        document.body.classList.remove('is-reordering-cats');
+        grid.querySelectorAll('.cat-card').forEach((el) => {
+          el.style.transition = '';
+          el.style.transform = '';
+        });
+
+        const newOrder = [...grid.querySelectorAll('.cat-card')].map((el) => el.dataset.catId);
+        if (newOrder.join(',') !== initialOrder.join(',')) {
+          const orderMap = new Map(newOrder.map((id, idx) => [id, idx + 1]));
+          state.categories.forEach((cat) => {
+            if (orderMap.has(cat.id)) cat.order = orderMap.get(cat.id);
+          });
+          await saveCategoriesOrder(newOrder);
+          await reloadData();
+          scheduleAutoSync();
+          showToast('Порядок категорий сохранён');
+        }
+      };
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', finish);
+      window.addEventListener('pointercancel', finish);
+      window.addEventListener('touchmove', preventTouchScroll, { passive: false });
     });
   });
 }
@@ -1873,7 +2082,10 @@ function renderCategorySheet() {
       showToast('Введите название категории');
       return;
     }
-    await saveCategory({ ...c, name });
+    const order = c.id
+      ? c.order
+      : Math.max(0, ...state.categories.filter((x) => x.type === c.type).map((x) => Number(x.order) || 0)) + 1;
+    await saveCategory({ ...c, name, order });
     await reloadData();
     scheduleAutoSync();
     closeSheet();

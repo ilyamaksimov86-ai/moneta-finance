@@ -1,4 +1,4 @@
-const CACHE_NAME = 'adma-cache-v6';
+const CACHE_NAME = 'adma-cache-v7';
 const ASSETS = [
   './',
   './index.html',

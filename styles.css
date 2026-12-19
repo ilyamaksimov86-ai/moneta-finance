@@ -960,6 +960,12 @@ button {
 }
 
 /* Categories Tab */
+.cat-sort-hint {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: -8px;
+}
+
 .cat-manage-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -975,6 +981,57 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  will-change: transform;
+}
+
+.cat-card.is-dragging-source {
+  opacity: 0.28;
+  border-style: dashed;
+}
+
+.cat-card-ghost {
+  position: fixed;
+  z-index: 200;
+  margin: 0;
+  pointer-events: none;
+  box-shadow: var(--shadow-md);
+  border-color: var(--text-secondary);
+  background: var(--surface);
+  opacity: 0.96;
+  will-change: transform;
+}
+
+body.is-reordering-cats,
+body.is-reordering-cats * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cat-drag-handle {
+  width: 28px;
+  min-height: 36px;
+  margin-left: -6px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: color 0.14s, background 0.14s;
+}
+
+.cat-drag-handle:hover {
+  color: var(--text-secondary);
+  background: var(--surface-2);
+}
+
+.cat-drag-handle:active {
+  cursor: grabbing;
+  color: var(--text);
 }
 
 .cat-card-main {

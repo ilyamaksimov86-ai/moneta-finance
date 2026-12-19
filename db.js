@@ -218,6 +218,22 @@ export async function saveCategory(cat) {
   return clean;
 }
 
+export async function saveCategoriesOrder(orderedIds) {
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) return;
+  const all = await getAllCategories();
+  const byId = new Map(all.map((c) => [c.id, c]));
+  const db = await openDB();
+  const tx = db.transaction('categories', 'readwrite');
+  const store = tx.objectStore('categories');
+  orderedIds.forEach((id, index) => {
+    const cat = byId.get(id);
+    if (cat) {
+      store.put({ ...cat, order: index + 1 });
+    }
+  });
+  await txPromise(tx);
+}
+
 export async function deleteCategoryAndReassign(categoryId, targetCategoryId) {
   const db = await openDB();
   const tx = db.transaction(['transactions', 'categories'], 'readwrite');
