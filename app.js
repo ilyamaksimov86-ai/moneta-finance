@@ -248,10 +248,21 @@ function getCategoryUsageCounts() {
   return counts;
 }
 
-function getSortedCategoriesForType(type) {
+function getOrderedCategoriesForType(type) {
   return state.categories
     .filter((c) => c.type === type)
     .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name, 'ru'));
+}
+
+function getFrequentCategoriesForType(type) {
+  const counts = getCategoryUsageCounts();
+  return state.categories
+    .filter((c) => c.type === type)
+    .sort((a, b) => {
+      const diff = (counts.get(b.id) || 0) - (counts.get(a.id) || 0);
+      if (diff !== 0) return diff;
+      return (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name, 'ru');
+    });
 }
 
 function getTopCommentsForCategory(categoryId, limit = 4) {
@@ -1049,8 +1060,8 @@ function jumpToFilteredTransactions(categoryId, { type = state.overviewMode, mon
 // ============================================================
 function renderTransactionsTab() {
   const orderedCats = [
-    ...getSortedCategoriesForType('expense'),
-    ...getSortedCategoriesForType('income'),
+    ...getOrderedCategoriesForType('expense'),
+    ...getOrderedCategoriesForType('income'),
   ];
   const catOptions = orderedCats
     .filter((c) => state.filters.type === 'all' || c.type === state.filters.type)
@@ -1240,7 +1251,7 @@ function renderCategoriesTab() {
   }
 
   const renderGroup = (type, title) => {
-    const list = getSortedCategoriesForType(type);
+    const list = getOrderedCategoriesForType(type);
     const canSort = list.length > 1;
     return `
       <section class="stack">
@@ -1756,7 +1767,7 @@ function renderSettingsTab() {
 // ============================================================
 function openTransactionSheet(existingTx = null) {
   const type = existingTx ? existingTx.type : 'expense';
-  const catsOfType = getSortedCategoriesForType(type);
+  const catsOfType = getFrequentCategoriesForType(type);
   state.activeSheet = 'tx';
   state.txForm = {
     id: existingTx ? existingTx.id : null,
@@ -1794,7 +1805,7 @@ function evalAmountExpr(expr) {
 
 function renderTransactionSheet() {
   const f = state.txForm;
-  const allCats = getSortedCategoriesForType(f.type);
+  const allCats = getFrequentCategoriesForType(f.type);
   if (!allCats.some((c) => c.id === f.categoryId) && allCats[0]) {
     f.categoryId = allCats[0].id;
   }
